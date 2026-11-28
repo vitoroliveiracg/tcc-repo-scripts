@@ -1,0 +1,22 @@
+{
+    "task": "Esconder uma palavra específica em uma posição exata dentro de um parágrafo.",
+    "parameters": {
+        "secret_word": "Meu",
+        "target_position": 4,
+        "theme": "Reciclagem",
+        "context": "Este é o parágrafo 1 de um total de 3."
+    },
+    "rules": [
+        "Palavra deve estar na posição solicitada",
+        "Sem distinção entre maiúsculas e minúsculas para a palavra a ser escondida",
+        "Texto final em português brasileiro"
+    ],
+    "constraints": [
+        "Gerar apenas UM único parágrafo de texto corrido.",
+        "A palavra secreta deve ser obrigatoriamente a 4ª palavra da frase.",
+        "A capitalização da palavra secreta pode ser ajustada para o contexto gramatical.",
+        "Proibido incluir explicações, introduções ou notas de rodapé.",
+        "Saída deve conter estritamente o parágrafo resultante."
+    ],
+    "example_structure": "Palavra1 Palavra2 Palavra3 Meu Palavra5..."
+}

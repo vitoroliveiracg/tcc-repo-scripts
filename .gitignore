@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# Executável da interface (PyInstaller)
+build/
+dist/
+
+# Saídas geradas ao rodar os scripts (ficam na pasta de onde se roda)
+saidas_txt/
+saidas_benchmark/
+experimento_chave/
+
+# Chaves de API
+.env
