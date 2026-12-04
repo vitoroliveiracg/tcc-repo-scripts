@@ -2,7 +2,6 @@
 ollama
 httpx
 cryptography
-customtkinter
 
 # Experimentos (benchmark e experimento com senha)
 pandas
