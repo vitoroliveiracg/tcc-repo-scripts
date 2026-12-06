@@ -1,0 +1,10 @@
+# Método e interface
+ollama
+httpx
+cryptography
+
+# Experimentos (benchmark e experimento com senha)
+pandas
+openpyxl
+matplotlib
+numpy

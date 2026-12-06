@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+
+# Saídas geradas ao rodar os scripts (ficam na pasta de onde se roda)
+saidas_txt/
+saidas_benchmark/
+saidas_benchmark_servidor/
+experimento_chave/
+/teste_p3v2/
+/teste_servidor_llm/
+
+# Chaves de API
+.env

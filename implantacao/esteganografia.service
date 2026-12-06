@@ -1,0 +1,23 @@
+# Serviço systemd da interface em modo público (porta 80), com a LLM num servidor de LLM.
+# A URL do servidor fica fora do repositório, no arquivo /etc/esteganografia.env, numa linha assim:
+#   LLM_URL=http://endereco:porta/api/generate
+# A instalação está no README, na seção "Publicar num servidor".
+
+[Unit]
+Description=Esteganografia por LLM (interface web)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=esteganografia
+WorkingDirectory=/opt/esteganografia
+EnvironmentFile=/etc/esteganografia.env
+ExecStart=/opt/esteganografia/.venv/bin/python interface/interface.py --llm servidor ${LLM_URL} --web publico --porta 80
+# Só esta permissão do root, para abrir a porta 80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
