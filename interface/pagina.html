@@ -61,8 +61,6 @@
 <body>
 <header>
   <h1>Esteganografia por LLM</h1>
-  <p>A senha define a posição de cada palavra escondida, e o programa garante que ela fique no lugar. A decodificação só precisa do texto e da senha.</p>
-  <p id="llm-em-uso"></p>
 </header>
 <nav>
   <button class="ativa" data-aba="codificar">Codificar</button>
@@ -92,7 +90,6 @@
       <div>
         <label for="mensagem">Mensagem secreta</label>
         <input id="mensagem" placeholder="Palavras separadas por espaço">
-        <div class="dica">Cada palavra vira um parágrafo. Na decodificação, a mensagem volta em minúsculas.</div>
       </div>
       <div>
         <label for="senha">Senha</label>
@@ -176,7 +173,6 @@ async function api(rota, corpo) {
   try {
     const o = await api("api/opcoes");
     tipos = o.tipos;
-    $("llm-em-uso").textContent = "LLM em uso: " + o.llm;
     opcoes($("modelo"), o.modelos);
     opcoes($("tipo"), Object.keys(tipos));
     trocarTipo();

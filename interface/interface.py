@@ -288,18 +288,12 @@ def main():
     except OSError as e:
         sys.exit(f"Não foi possível abrir a porta {porta}: {e}")
 
-    modelos = modelos_do_ollama()
-    print(f"LLM: {descricao_llm(host_llm)} ({len(modelos)} modelos disponíveis)")
-    if publico:
-        print(f"Página pública na porta {porta}, aceitando acessos de fora"
-              + (f" (em / e em {prefixo}/)." if prefixo else "."))
-        print(f"Neste computador: http://127.0.0.1:{porta}/")
-    else:
+    modelos_do_ollama()  # só avisa no terminal se a LLM não responder
+    if not publico:
         endereco = f"http://127.0.0.1:{porta}"
-        print(f"Página em {endereco}")
+        print(f"Página em {endereco}", flush=True)
         if not args.sem_navegador:
             webbrowser.open(endereco)
-    print(f"Os resultados ficam em {os.path.abspath(PASTA_SAIDAS)}. Ctrl+C para encerrar.", flush=True)
     try:
         servidor.serve_forever()
     except KeyboardInterrupt:

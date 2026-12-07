@@ -187,7 +187,7 @@ Outros argumentos: `--porta` muda a porta, `--sem-navegador` não abre a página
 no modo público. Sem terminal (por exemplo, como serviço) e sem argumentos, vale `--llm local --web local`. Para
 encerrar, use Ctrl+C.
 
-A página não mostra a URL do servidor de LLM. Ela aparece só no terminal de quem roda a interface.
+A página não mostra a URL do servidor de LLM. No modo público, o terminal também não mostra nada ao abrir. Só aparece uma mensagem se a LLM não responder.
 
 A página tem três abas:
 - **Codificar:** escolha o modelo, o tema, o tipo e o gênero textual, a mensagem e a senha. O texto gerado pode ser
