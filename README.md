@@ -189,19 +189,17 @@ encerrar, use Ctrl+C.
 
 A página não mostra a URL do servidor de LLM. No modo público, o terminal também não mostra nada ao abrir. Só aparece uma mensagem se a LLM não responder.
 
-A página tem três abas:
+A página tem duas abas:
 - **Codificar:** escolha o modelo, o tema, o tipo e o gênero textual, a mensagem e a senha. O texto gerado pode ser
   copiado, e as palavras escondidas podem ser destacadas;
-- **Histórico:** os resultados salvos em `saidas_txt/`, com a senha usada;
 - **Decodificar:** cole o texto e informe a senha.
+
 
 ### Publicar num servidor
 
 Para deixar a página aberta a quem estiver de fora, como em `https://bsi.cefet-rj.br/esteganografia/`, rode a
 interface com `--web publico` numa máquina Linux. A página responde tanto em `/` quanto em `/esteganografia/`, então
 funciona com qualquer configuração do proxy que repassa o endereço público para a máquina.
-
-**Atenção:** no modo público, a aba Histórico mostra a todos os textos, as mensagens e as senhas já geradas.
 
 Instalação e teste, como root, numa máquina Debian ou Ubuntu:
 
@@ -215,13 +213,12 @@ python3 -m venv .venv
 ```
 
 Para deixar rodando na porta 80, mesmo depois de reiniciar a máquina, use o serviço do systemd. Ele roda o programa
-com um usuário próprio, sem login, que só grava em `saidas_txt/`. A URL do servidor de LLM fica fora do repositório,
-no arquivo `/etc/esteganografia.env`, que só o root lê:
+com um usuário próprio, sem login. A URL do servidor de LLM fica fora do repositório, no arquivo
+`/etc/esteganografia.env`, que só o root lê:
 
 ```
 echo "LLM_URL=<URL>" > /etc/esteganografia.env && chmod 600 /etc/esteganografia.env
 useradd --system --no-create-home --shell /usr/sbin/nologin esteganografia
-mkdir -p /opt/esteganografia/saidas_txt && chown esteganografia: /opt/esteganografia/saidas_txt
 cp /opt/esteganografia/implantacao/esteganografia.service /etc/systemd/system/
 systemctl daemon-reload && systemctl enable --now esteganografia
 systemctl status esteganografia      # estado

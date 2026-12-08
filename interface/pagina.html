@@ -28,7 +28,6 @@
                             border-radius: 8px; padding: 10px 12px; font: inherit; }
   textarea { min-height: 220px; resize: vertical; line-height: 1.5; }
   input:focus, select:focus, textarea:focus { outline: 2px solid var(--destaque); border-color: transparent; }
-  .dica { color: var(--suave); font-size: .85rem; margin-top: 4px; }
   .linha { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--suave); font-size: .9rem; }
   .linha input { width: auto; }
   .botoes { display: flex; gap: 12px; margin: 22px 0 10px; }
@@ -46,16 +45,8 @@
   mark { background: var(--marca); color: #111; border-radius: 3px; padding: 0 2px; }
   .barra { height: 6px; background: var(--borda); border-radius: 3px; overflow: hidden; margin: 6px 0 4px; }
   .barra div { height: 100%; width: 0; background: var(--destaque); transition: width .3s; }
-  .historico { display: grid; grid-template-columns: 300px 1fr; gap: 20px; }
-  .lista { display: flex; flex-direction: column; gap: 6px; max-height: 70vh; overflow: auto; }
-  .lista button { text-align: left; background: var(--painel); color: var(--texto); border: 1px solid var(--borda);
-                  border-radius: 8px; padding: 10px 12px; cursor: pointer; }
-  .lista button.ativa { border-color: var(--destaque); }
-  .lista small { display: block; color: var(--suave); margin-top: 2px; }
-  .detalhes dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 0 0 14px; }
-  .detalhes dt { color: var(--suave); }
   .mensagem-final { font-size: 1.3rem; font-weight: 700; color: var(--ok); margin-top: 14px; }
-  @media (max-width: 800px) { .grade, .historico { grid-template-columns: 1fr; } }
+  @media (max-width: 800px) { .grade { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -64,7 +55,6 @@
 </header>
 <nav>
   <button class="ativa" data-aba="codificar">Codificar</button>
-  <button data-aba="historico">Histórico</button>
   <button data-aba="decodificar">Decodificar</button>
 </nav>
 <main>
@@ -115,17 +105,6 @@
     </div>
   </section>
 
-  <!-- Histórico -->
-  <section id="historico" class="aba">
-    <div class="historico">
-      <div>
-        <div class="botoes" style="margin-top:0;"><button class="secundario" id="btn-atualizar">Atualizar lista</button></div>
-        <div class="lista" id="lista"></div>
-      </div>
-      <div class="detalhes" id="detalhes"><p class="dica">Selecione um item do histórico.</p></div>
-    </div>
-  </section>
-
   <!-- Decodificar -->
   <section id="decodificar" class="aba">
     <label for="dec-texto">Texto gerado (cole aqui)</label>
@@ -148,14 +127,12 @@
 const $ = (id) => document.getElementById(id);
 let tipos = {};
 let ultimoResultado = null;
-let estrategiaDec = null;  // versão do método de um texto trazido do histórico (null: P4)
 
 // ---- abas
 document.querySelectorAll("nav button").forEach((b) => b.addEventListener("click", () => abrirAba(b.dataset.aba)));
 function abrirAba(nome) {
   document.querySelectorAll("nav button").forEach((b) => b.classList.toggle("ativa", b.dataset.aba === nome));
   document.querySelectorAll(".aba").forEach((s) => s.classList.toggle("ativa", s.id === nome));
-  if (nome === "historico") carregarHistorico();
 }
 
 function status(el, texto, classe = "") { el.textContent = texto; el.className = "status " + classe; }
@@ -209,7 +186,8 @@ $("btn-codificar").addEventListener("click", async () => {
       $("barra").style.width = "100%";
       mostrarResultado(t.resultado);
       const [ok, total] = t.resultado.palavras_na_posicao.split("/");
-      status($("status"), `${ok} de ${total} palavras na posição, em ${seg} s. Salvo em saidas_txt/${t.resultado.arquivo}`, ok === total ? "ok" : "aviso");
+      const salvo = t.resultado.arquivo ? ` Salvo em saidas_txt/${t.resultado.arquivo}` : "";
+      status($("status"), `${ok} de ${total} palavras na posição, em ${seg} s.${salvo}`, ok === total ? "ok" : "aviso");
       break;
     }
   } catch (e) { status($("status"), "Erro na codificação: " + e.message, "erro"); }
@@ -245,58 +223,17 @@ $("btn-copiar").addEventListener("click", async () => {
   status($("status"), "Texto copiado.", "ok");
 });
 
-// ---- histórico
-$("btn-atualizar").addEventListener("click", carregarHistorico);
-async function carregarHistorico() {
-  try {
-    const itens = await api("api/historico");
-    $("lista").innerHTML = itens.length ? itens.map((i) =>
-      `<button data-arquivo="${esc(i.arquivo)}">${esc(i.mensagem || i.arquivo)}<small>${esc(i.estrategia)} · ${esc(i.modelo)} · ${esc(i.genero)}</small></button>`
-    ).join("") : '<p class="dica">Nenhum resultado salvo em saidas_txt/.</p>';
-    $("lista").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => abrirItem(b)));
-  } catch (e) { $("lista").innerHTML = `<p class="status erro">${esc(e.message)}</p>`; }
-}
-async function abrirItem(botao) {
-  $("lista").querySelectorAll("button").forEach((b) => b.classList.toggle("ativa", b === botao));
-  const d = await api("api/historico/" + encodeURIComponent(botao.dataset.arquivo));
-  $("detalhes").innerHTML = `
-    <dl>
-      <dt>Modelo</dt><dd>${esc(d.modelo || "-")}</dd>
-      <dt>Versão</dt><dd>${esc(d.estrategia || "P0")}</dd>
-      <dt>Mensagem</dt><dd>${esc(d.mensagem_original || "-")}</dd>
-      <dt>Tema</dt><dd>${esc(d.tema || "-")}</dd>
-      <dt>Tipo e gênero</dt><dd>${esc(d.tipo_textual || "-")} · ${esc(d.genero_textual || "-")}</dd>
-      <dt>Na posição</dt><dd>${esc(d.palavras_na_posicao || "-")}</dd>
-      <dt>Senha</dt><dd><span id="hist-senha">••••••</span> <a href="#" id="ver-senha">mostrar</a></dd>
-    </dl>
-    <div class="linha" style="margin-bottom:8px;"><input type="checkbox" id="hist-destacar"> <span>Destacar as palavras escondidas</span></div>
-    <div class="resultado" id="hist-texto"></div>
-    <div class="botoes"><button class="principal" id="levar">Levar para Decodificar</button></div>`;
-  const desenhar = () => $("hist-texto").innerHTML = textoComMarcas(d.texto_gerado || "", d.posicoes, $("hist-destacar").checked);
-  desenhar();
-  $("hist-destacar").addEventListener("change", desenhar);
-  $("ver-senha").addEventListener("click", (e) => { e.preventDefault(); $("hist-senha").textContent = d.senha || "—"; });
-  $("levar").addEventListener("click", () => {
-    $("dec-texto").value = d.texto_gerado || ""; $("dec-senha").value = d.senha || "";
-    estrategiaDec = d.estrategia || null;
-    $("mensagem-final").textContent = ""; status($("status-dec"), "");
-    abrirAba("decodificar");
-  });
-}
-
 // ---- decodificar
 $("btn-decodificar").addEventListener("click", async () => {
   const texto = $("dec-texto").value.trim(), senha = $("dec-senha").value;
   if (!texto || !senha) return status($("status-dec"), "Preencha o texto e a senha.", "aviso");
   try {
-    const r = await api("api/decodificar", {texto, senha, estrategia: estrategiaDec});
+    const r = await api("api/decodificar", {texto, senha});
     status($("status-dec"), "");
     $("mensagem-final").textContent = "A mensagem secreta é: " + r.mensagem;
   } catch (e) { status($("status-dec"), "Erro ao decodificar: " + e.message, "erro"); }
 });
-$("dec-texto").addEventListener("input", () => estrategiaDec = null);
 $("btn-limpar-dec").addEventListener("click", () => {
-  estrategiaDec = null;
   $("dec-texto").value = ""; $("dec-senha").value = ""; $("mensagem-final").textContent = ""; status($("status-dec"), "");
 });
 </script>

@@ -1,5 +1,5 @@
 """
-Interface web do P4: um servidor que serve uma página com as abas Codificar, Histórico e Decodificar.
+Interface web do P4: um servidor que serve uma página com as abas Codificar e Decodificar.
 
 Rode da raiz do repositório:
     python interface/interface.py                                  # pergunta onde rodar a LLM e onde abrir a página
@@ -11,7 +11,8 @@ http://endereco:porta/api/generate). Se a URL faltar, o programa pergunta.
 --web: só neste computador (local, 127.0.0.1:8765) ou aberta para fora (publico, 0.0.0.0:80). A página também
 responde com o prefixo --prefixo, para funcionar em https://bsi.cefet-rj.br/esteganografia/.
 
-Os resultados ficam em saidas_txt/, na pasta de onde o servidor foi iniciado.
+No modo local, os resultados ficam em saidas_txt/, na pasta de onde o servidor foi iniciado. No modo público, nada é
+gravado, para não guardarmos as mensagens e as senhas de quem usa a página.
 """
 import argparse
 import json
@@ -24,7 +25,6 @@ from datetime import datetime
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote
 
 from ollama import Client
 
@@ -38,6 +38,7 @@ TIMEOUT_SEGUNDOS = 60
 paralelo = 1              # pedidos simultâneos ao Ollama (--paralelo)
 host_llm = None           # endereço do Ollama (--llm); None é o Ollama deste computador
 prefixo = "/esteganografia"
+gravar = True             # grava os resultados em saidas_txt/; desligado no modo público
 PASTA_SAIDAS = "saidas_txt"
 PAGINA = Path(__file__).with_name("pagina.html")
 CAMPOS = ("modelo", "tema", "tipo", "genero", "mensagem", "senha")
@@ -75,8 +76,6 @@ def codificar_em_segundo_plano(id_tarefa, dados):
         texto = est.codificar(dados["mensagem"], dados["senha"], dados["tema"], dados["tipo"], dados["genero"],
                               progresso=progresso)
         na_posicao = sum(e["sucesso"] for e in est.estatisticas)
-        os.makedirs(PASTA_SAIDAS, exist_ok=True)
-        nome = f"saida_{ESTRATEGIA.lower()}_{dados['modelo'].replace(':', '_')}_{uuid.uuid4().hex[:6]}.json"
         saida = {
             "modelo": dados["modelo"],
             "estrategia": ESTRATEGIA,
@@ -91,8 +90,12 @@ def codificar_em_segundo_plano(id_tarefa, dados):
             "posicao_maxima": posicao_maxima(ESTRATEGIA),
             "data": datetime.now().isoformat(timespec="seconds"),
         }
-        with open(os.path.join(PASTA_SAIDAS, nome), "w", encoding="utf-8") as f:
-            json.dump(saida, f, indent=4, ensure_ascii=False)
+        nome = None
+        if gravar:
+            os.makedirs(PASTA_SAIDAS, exist_ok=True)
+            nome = f"saida_{ESTRATEGIA.lower()}_{dados['modelo'].replace(':', '_')}_{uuid.uuid4().hex[:6]}.json"
+            with open(os.path.join(PASTA_SAIDAS, nome), "w", encoding="utf-8") as f:
+                json.dump(saida, f, indent=4, ensure_ascii=False)
         with trava:
             tarefas[id_tarefa].update(estado="pronto", resultado={**saida, "arquivo": nome})
     except Exception as e:
@@ -116,34 +119,6 @@ def validar_codificacao(dados):
     if dados["tipo"] not in TIPOS_TEXTUAIS or dados["genero"] not in TIPOS_TEXTUAIS[dados["tipo"]]["generos"]:
         return "Tipo ou gênero textual inválido."
     return None
-
-
-def historico():
-    if not os.path.isdir(PASTA_SAIDAS):
-        return []
-    itens = []
-    for nome in os.listdir(PASTA_SAIDAS):
-        caminho = os.path.join(PASTA_SAIDAS, nome)
-        if not nome.endswith(".json"):
-            continue
-        try:
-            with open(caminho, encoding="utf-8") as f:
-                d = json.load(f)
-        except Exception:
-            continue
-        itens.append({"arquivo": nome, "modelo": d.get("modelo", "-"), "estrategia": d.get("estrategia", "P0"),
-                      "mensagem": d.get("mensagem_original", ""), "genero": d.get("genero_textual", "-"),
-                      "modificado": os.path.getmtime(caminho)})
-    return sorted(itens, key=lambda i: i["modificado"], reverse=True)
-
-
-def ler_do_historico(nome):
-    nome = os.path.basename(nome)  # não deixa ler arquivos fora de saidas_txt/
-    caminho = os.path.join(PASTA_SAIDAS, nome)
-    if not nome.endswith(".json") or not os.path.isfile(caminho):
-        return None
-    with open(caminho, encoding="utf-8") as f:
-        return json.load(f)
 
 
 class Rotas(BaseHTTPRequestHandler):
@@ -197,12 +172,6 @@ class Rotas(BaseHTTPRequestHandler):
                 tarefa = dict(tarefas.get(caminho.rsplit("/", 1)[-1], {}))
             self._json(tarefa if tarefa else {"erro": "Tarefa não encontrada."},
                        HTTPStatus.OK if tarefa else HTTPStatus.NOT_FOUND)
-        elif caminho == "/api/historico":
-            self._json(historico())
-        elif caminho.startswith("/api/historico/"):
-            dados = ler_do_historico(unquote(caminho.rsplit("/", 1)[-1]))
-            self._json(dados if dados else {"erro": "Arquivo não encontrado."},
-                       HTTPStatus.OK if dados else HTTPStatus.NOT_FOUND)
         else:
             self._json({"erro": "Rota não encontrada."}, HTTPStatus.NOT_FOUND)
 
@@ -228,9 +197,7 @@ class Rotas(BaseHTTPRequestHandler):
             texto, senha = str(dados.get("texto", "")).strip(), str(dados.get("senha", ""))
             if not texto or not senha:
                 return self._json({"erro": "Preencha o texto e a senha."}, HTTPStatus.BAD_REQUEST)
-            # Textos antigos do histórico, de outras versões do método, usam outra faixa de posições
-            estrategia = str(dados.get("estrategia") or ESTRATEGIA)
-            self._json({"mensagem": decodificar(texto, senha, posicao_maxima(estrategia))})
+            self._json({"mensagem": decodificar(texto, senha, posicao_maxima(ESTRATEGIA))})
         else:
             self._json({"erro": "Rota não encontrada."}, HTTPStatus.NOT_FOUND)
 
@@ -274,11 +241,12 @@ def main():
         ("local", "Só neste computador (http://127.0.0.1)"),
         ("publico", "Servidor público (porta 80, acesso de fora)")]) if interativo else "local")
 
-    global paralelo, host_llm, prefixo
+    global paralelo, host_llm, prefixo, gravar
     paralelo = max(1, args.paralelo)
     host_llm = host
     prefixo = "/" + args.prefixo.strip("/") if args.prefixo.strip("/") else ""
     publico = web == "publico"
+    gravar = not publico
     porta = args.porta or (80 if publico else 8765)
     try:
         servidor = ThreadingHTTPServer(("0.0.0.0" if publico else "127.0.0.1", porta), Rotas)
